@@ -11,4 +11,4 @@
 - [ ] Implement GitHub OAuth and repository authorization, user account settings, external AI/redaction and notifications.
 - [ ] Add production Prometheus metrics, scheduled scans, policies/suppressions, and repeatable Playwright tests.
 - [ ] Execute Docker build/Trivy scan on a Docker-enabled runner; local Docker is unavailable.
-- [ ] Commit verified state and push to the requested private GitHub repository.
+- [x] Commit verified state and push to the requested private GitHub repository.
