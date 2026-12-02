@@ -1,0 +1,2 @@
+import {render,screen} from '@testing-library/react';import {describe,it,expect,vi} from 'vitest';import App from './App';
+describe('SentinelOps shell',()=>{it('shows sign in and password policy entry',()=>{render(<App/>);expect(screen.getByRole('heading',{name:'Welcome back'})).toBeInTheDocument();expect(screen.getByLabelText('Email address')).toBeInTheDocument();expect(screen.getByRole('button',{name:/sign in/i})).toBeInTheDocument()})})
