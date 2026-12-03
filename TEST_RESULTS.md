@@ -1,16 +1,22 @@
 # Test results
 
-Last verified: 2026-12-03 on Windows, Python 3.14.4, Node 22.14, npm 10.9.
+Latest local verification after the current backend/frontend changes, before pushing this milestone:
 
-- Backend: `python -m pytest -q --cov=app --cov-report=term-missing` - **9 passed**; 91% total coverage (API module 90%, scanner module 100%). Covers registration/login, authorization and cross-account isolation, refresh revocation, throttling, administrator bootstrap/role changes, risk score/resolution, scan deduplication, GitHub URL validation, guidance and JSON/CSV/SARIF exports.
-- Lint/format: `ruff check app tests` and `ruff format --check app tests` - passed.
-- Python dependency review: `pip-audit -r requirements.txt` ? no known vulnerabilities reported.
-- Migrations: Alembic upgrade on a fresh SQLite database completed; `alembic current` reported the initial schema revision as head. The README root-level command was also exercised.
-- Frontend: `npm run build` ? passed. Initial bundle ~173 KB minified and chart chunk ~392 KB; no chunk warning after code splitting.
-- Frontend unit: `npm test` ? 1 file, 1 test passed.
-- JavaScript dependency review: `npm audit` ? zero vulnerabilities.
-- Browser workflow: Chromium manual flow completed: register -> add repository -> demo scan -> inspect findings -> load remediation guidance -> download JSON and CSV reports. Browser testing found and fixed local CORS origin mismatch and CSV-as-JSON parsing. SARIF response format was verified through API tests.
-- Responsive check: browser resized to narrow layout; document width did not exceed viewport. Browser enforced a 502 px minimum despite a 390 px request. Visual image files were not persisted because the browser filesystem tool denied paths outside its own workspace.
-- Docker: not run locally; Docker is not installed in the current environment. CI contains image build and Trivy scanning jobs, which have not run yet.
+- Backend lint/format: `ruff check app tests` and `ruff format --check app tests` passed.
+- Backend tests: **23 passed, 1 skipped**, with **85% total measured coverage**. The skip is the symlink containment test because this Windows environment could not create the required symlink.
+- Migrations: fresh SQLite Alembic upgrade passed through all **5 revisions**.
+- Python dependency review: `pip-audit` reported no known vulnerabilities.
+- Frontend unit tests: Vitest **1 passed**.
+- Frontend production build: passed.
+- Browser end-to-end: Playwright desktop and mobile workflows **2 passed**, including the analyst deterministic fallback path.
+- JavaScript dependency review: `npm audit` reported **0 vulnerabilities**.
+- Defensive review: checked local root canonicalization/symlink boundaries, fixed scanner argument vectors with no shell, bounded time/output/finding counts, account isolation, queue cancellation/capacity behavior, AI redaction and CSV formula injection. Regression tests cover these paths where practical. This was not a formal penetration test.
+- Docker/Trivy: the current revision has not yet been pushed/run in GitHub Actions. Docker is not available locally. The earlier run [47043287916](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47043287916) passed image and repository security scans for a previous revision; it is not evidence for this current milestone.
 
-A Starlette/httpx deprecation warning was emitted by TestClient; assertions passed. No coverage claim is made for unimplemented real scanner, background-worker, GitHub OAuth, or production-provider paths.
+## Remaining verification and limitations
+
+- The worker image still needs Gitleaks, Trivy and Semgrep binaries installed before real scanner execution is available in Compose.
+- Verify PostgreSQL/Redis/Celery scheduled scans, progress and cancellation end-to-end in Docker Compose.
+- GitHub OAuth/import and external notification providers are not implemented.
+- OpenAI-compatible analyst calls require configured credentials and have not been verified against a live provider; deterministic fallback is covered.
+- No formal penetration test, production load test or deployment assessment has been performed.

@@ -1,9 +1,21 @@
 import os
+from datetime import UTC, datetime, timedelta
 
 os.environ["DATABASE_URL"] = "sqlite://"
 
 import pytest
-from app.main import Base, SessionLocal, User, _attempts, app, engine, settings
+from app.main import (
+    Base,
+    Finding,
+    Scan,
+    ScanSchedule,
+    SessionLocal,
+    User,
+    _attempts,
+    app,
+    engine,
+    settings,
+)
 from fastapi.testclient import TestClient
 
 Base.metadata.create_all(engine)
@@ -37,6 +49,8 @@ def test_health_and_security_headers():
     r = client.get("/health")
     assert r.json() == {"status": "ok"}
     assert r.headers["x-frame-options"] == "DENY"
+    assert r.headers["content-security-policy"].startswith("default-src 'none'")
+    assert r.headers["x-permitted-cross-domain-policies"] == "none"
 
 
 def test_owner_flow_and_exports():
@@ -50,12 +64,15 @@ def test_owner_flow_and_exports():
     findings = client.get(f"/api/repositories/{rid}/findings", headers=h)
     assert len(findings.json()) == 3
     assert client.get(f"/api/repositories/{rid}/summary", headers=h).json()["score"] == 58
+    with SessionLocal() as db:
+        db.get(Finding, findings.json()[0]["id"]).title = '=HYPERLINK("https://attacker.test")'
+        db.commit()
     assert (
         client.get(f"/api/repositories/{rid}/reports/sarif", headers=h).json()["version"] == "2.1.0"
     )
-    assert client.get(f"/api/repositories/{rid}/reports/csv", headers=h).text.startswith(
-        "id,severity"
-    )
+    csv_report = client.get(f"/api/repositories/{rid}/reports/csv", headers=h).text
+    assert csv_report.startswith("id,severity")
+    assert "'=HYPERLINK" in csv_report
     assert (
         client.get(f"/api/findings/{findings.json()[0]['id']}/guidance", headers=h).json()["mode"]
         == "deterministic-fallback"
@@ -220,3 +237,288 @@ def test_admin_bootstrap_and_role_management():
         },
     )
     assert second_admin.status_code == 409
+
+
+def test_settings_updates_and_password_rotation():
+    register("settings@example.test")
+    headers = login("settings@example.test")
+    tokens = client.post(
+        "/api/auth/login",
+        json={"email": "settings@example.test", "password": TEST_PASSWORD},
+    ).json()
+    changed = client.patch(
+        "/api/auth/me",
+        headers=headers,
+        json={
+            "current_password": TEST_PASSWORD,
+            "email": "new-settings@example.test",
+            "new_password": "sentinelops-new-password",
+        },
+    )
+    assert changed.status_code == 200
+    assert changed.json()["email"] == "new-settings@example.test"
+    assert (
+        client.post(
+            "/api/auth/refresh", json={"refresh_token": tokens["refresh_token"]}
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"email": "new-settings@example.test", "password": "sentinelops-new-password"},
+        ).status_code
+        == 200
+    )
+
+
+def test_suppression_policy_trends_and_metrics():
+    register("policy@example.test")
+    headers = login("policy@example.test")
+    rid = client.post("/api/repositories", headers=headers, json={"name": "policy"}).json()["id"]
+    client.post(f"/api/repositories/{rid}/scans", headers=headers)
+    findings = client.get(f"/api/repositories/{rid}/findings", headers=headers).json()
+    critical = next(item for item in findings if item["severity"] == "critical")
+    suppressed = client.post(
+        f"/api/findings/{critical['id']}/suppressions",
+        headers=headers,
+        json={"justification": "Accepted risk while migrating legacy credentials", "days": 14},
+    )
+    assert suppressed.status_code == 201
+    assert len(client.get(f"/api/repositories/{rid}/suppressions", headers=headers).json()) == 1
+    assert client.get(f"/api/repositories/{rid}/summary", headers=headers).json()["score"] == 83
+    assert (
+        client.get(f"/api/repositories/{rid}/summary", headers=headers).json()["policy"]["passed"]
+        is True
+    )
+    client.post(f"/api/repositories/{rid}/scans", headers=headers)
+    assert client.get(f"/api/repositories/{rid}/summary", headers=headers).json()["score"] == 83
+    policy = client.put(
+        f"/api/repositories/{rid}/policy", headers=headers, json={"block_on": "high"}
+    )
+    assert policy.json()["block_on"] == "high"
+    assert (
+        client.get(f"/api/repositories/{rid}/summary", headers=headers).json()["policy"]["passed"]
+        is False
+    )
+    assert len(client.get(f"/api/repositories/{rid}/trends", headers=headers).json()) == 2
+    assert "sentinelops_scans_total" in client.get("/metrics").text
+    scans = client.get(f"/api/repositories/{rid}/scans", headers=headers).json()
+    compared = client.get(
+        f"/api/repositories/{rid}/scans/compare?from_scan={scans[1]['id']}&to_scan={scans[0]['id']}",
+        headers=headers,
+    ).json()
+    assert compared["unchanged"] == 3 and compared["added"] == [] and compared["removed"] == []
+
+
+def test_authorized_local_paths_and_queued_scan(monkeypatch, tmp_path):
+    register("local-scan@example.test")
+    headers = login("local-scan@example.test")
+    allowed = tmp_path / "repos"
+    source = allowed / "sample"
+    source.mkdir(parents=True)
+    monkeypatch.setattr(settings, "authorized_repo_roots", str(allowed))
+    monkeypatch.setattr(settings, "scan_queue_enabled", True)
+    outside = client.post(
+        "/api/repositories",
+        headers=headers,
+        json={"name": "outside", "local_path": str(tmp_path)},
+    )
+    assert outside.status_code == 403
+    repo = client.post(
+        "/api/repositories",
+        headers=headers,
+        json={"name": "local", "local_path": str(source)},
+    )
+    assert repo.status_code == 201
+    from app.tasks import execute_scan
+
+    class Enqueued:
+        id = "fake-task-id"
+
+    monkeypatch.setattr(execute_scan, "apply_async", lambda args: Enqueued())
+    queued = client.post(
+        f"/api/repositories/{repo.json()['id']}/scans", headers=headers, json={"mode": "real"}
+    )
+    assert queued.status_code == 201 and queued.json()["status"] == "queued"
+    duplicate = client.post(
+        f"/api/repositories/{repo.json()['id']}/scans",
+        headers=headers,
+        json={"mode": "real"},
+    )
+    assert duplicate.status_code == 409
+    status = client.get(f"/api/scans/{queued.json()['id']}", headers=headers)
+    assert status.json()["progress"] == 0
+    monkeypatch.setattr("app.tasks.celery_app.control.revoke", lambda *args, **kwargs: None)
+    cancelled = client.post(f"/api/scans/{queued.json()['id']}/cancel", headers=headers)
+    assert cancelled.json()["status"] == "cancelled"
+
+
+def test_queue_unavailable_does_not_leave_scan_queued(monkeypatch):
+    register("queue-error@example.test")
+    headers = login("queue-error@example.test")
+    repo_id = client.post(
+        "/api/repositories", headers=headers, json={"name": "queue-error"}
+    ).json()["id"]
+    monkeypatch.setattr(settings, "scan_queue_enabled", True)
+    from app.tasks import execute_scan
+    from kombu.exceptions import OperationalError
+
+    def unavailable(*args, **kwargs):
+        raise OperationalError("synthetic broker outage")
+
+    monkeypatch.setattr(execute_scan, "apply_async", unavailable)
+    response = client.post(
+        f"/api/repositories/{repo_id}/scans", headers=headers, json={"mode": "demo"}
+    )
+    assert response.status_code == 503
+    status = client.get(f"/api/repositories/{repo_id}/scans", headers=headers).json()[0]
+    assert status["status"] == "failed" and "unavailable" in status["error"]
+
+
+def test_background_demo_task_persists_findings():
+    register("worker@example.test")
+    headers = login("worker@example.test")
+    repo = client.post("/api/repositories", headers=headers, json={"name": "worker"}).json()
+    from app.tasks import execute_scan
+
+    with SessionLocal() as db:
+        scan = Scan(repository_id=repo["id"], mode="demo", status="queued")
+        db.add(scan)
+        db.commit()
+        scan_id = scan.id
+    assert execute_scan.run(scan_id)["status"] == "completed"
+    result = client.get(f"/api/scans/{scan_id}", headers=headers).json()
+    assert result["progress"] == 100 and result["finding_count"] == 3
+    assert (
+        client.get("/api/notifications", headers=headers).json()[0]["title"]
+        == "Repository scan completed"
+    )
+
+
+def test_schedule_requires_worker_and_is_owner_scoped(monkeypatch):
+    register("schedule-owner@example.test")
+    owner = login("schedule-owner@example.test")
+    repo = client.post("/api/repositories", headers=owner, json={"name": "scheduled"}).json()
+    assert (
+        client.put(
+            f"/api/repositories/{repo['id']}/schedule",
+            headers=owner,
+            json={"mode": "demo", "interval_hours": 12, "enabled": True},
+        ).status_code
+        == 503
+    )
+    monkeypatch.setattr(settings, "scan_queue_enabled", True)
+    scheduled = client.put(
+        f"/api/repositories/{repo['id']}/schedule",
+        headers=owner,
+        json={"mode": "demo", "interval_hours": 12, "enabled": True},
+    )
+    assert scheduled.status_code == 200 and scheduled.json()["interval_hours"] == 12
+    with SessionLocal() as db:
+        row = db.query(ScanSchedule).filter_by(repository_id=repo["id"]).one()
+        row.next_run_at = datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1)
+        db.commit()
+    from app.tasks import dispatch_scheduled_scans, execute_scan
+
+    queued: list[int] = []
+    monkeypatch.setattr(execute_scan, "delay", lambda scan_id: queued.append(scan_id))
+    assert dispatch_scheduled_scans.run() == 1
+    assert len(queued) == 1
+    register("schedule-viewer@example.test")
+    viewer = login("schedule-viewer@example.test")
+    assert client.get(f"/api/repositories/{repo['id']}/schedule", headers=viewer).status_code == 404
+
+
+def test_real_scan_worker_normalizes_and_persists_results(monkeypatch, tmp_path):
+    register("real-worker@example.test")
+    headers = login("real-worker@example.test")
+    root = tmp_path / "authorized"
+    source = root / "repo"
+    source.mkdir(parents=True)
+    monkeypatch.setattr(settings, "authorized_repo_roots", str(root))
+    repo = client.post(
+        "/api/repositories",
+        headers=headers,
+        json={"name": "real-local", "local_path": str(source)},
+    ).json()
+    with SessionLocal() as db:
+        scan = Scan(repository_id=repo["id"], mode="real", status="queued")
+        db.add(scan)
+        db.commit()
+        scan_id = scan.id
+
+    finding = {
+        "title": "sample-package: CVE-2025-1234",
+        "severity": "high",
+        "category": "dependency",
+        "scanner": "trivy",
+        "identifier": "CVE-2025-1234",
+        "file_path": "requirements.txt",
+        "line_number": None,
+        "description": "Synthetic parser result for worker wiring test.",
+        "remediation": "Upgrade the package.",
+    }
+    monkeypatch.setattr(settings, "scanner_list", "trivy")
+    monkeypatch.setattr(
+        "app.scanner_adapters.scan_directory", lambda scanner, path, **kwargs: [finding]
+    )
+    from app.tasks import execute_scan
+
+    assert execute_scan.run(scan_id)["finding_count"] == 1
+    result = client.get(f"/api/repositories/{repo['id']}/findings", headers=headers).json()
+    assert result[0]["scanner"] == "trivy" and result[0]["identifier"] == "CVE-2025-1234"
+
+
+def test_analyst_redacts_provider_context_and_uses_fallback(monkeypatch):
+    register("analyst@example.test")
+    headers = login("analyst@example.test")
+    repo_id = client.post("/api/repositories", headers=headers, json={"name": "analyst"}).json()[
+        "id"
+    ]
+    client.post(f"/api/repositories/{repo_id}/scans", headers=headers)
+    with SessionLocal() as db:
+        finding = db.query(Finding).join(Scan).filter(Scan.repository_id == repo_id).first()
+        finding.title = "token=never-send-this dev@example.test"
+        db.commit()
+    assert (
+        client.post(
+            "/api/analyst/ask",
+            headers=headers,
+            json={"repository_id": repo_id, "question": "What should I fix?"},
+        ).json()["mode"]
+        == "deterministic-fallback"
+    )
+    monkeypatch.setattr(settings, "ai_api_key", "fixture-only-key")
+    monkeypatch.setattr(settings, "ai_base_url", "https://ai.example.test/v1")
+
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": "Rotate token=example-secret and contact dev@example.test"
+                        }
+                    }
+                ]
+            }
+
+    def fake_post(url, **kwargs):
+        prompt = kwargs["json"]["messages"][1]["content"]
+        assert "never-send-this" not in prompt
+        assert "[REDACTED_EMAIL]" in prompt
+        assert kwargs["headers"]["Authorization"] == "Bearer fixture-only-key"
+        return Response()
+
+    monkeypatch.setattr("app.main.httpx.post", fake_post)
+    answer = client.post(
+        "/api/analyst/ask",
+        headers=headers,
+        json={"repository_id": repo_id, "question": "How do I remediate this?"},
+    ).json()
+    assert answer["mode"] == "openai-compatible"
+    assert "[REDACTED]" in answer["answer"] and "dev@example.test" not in answer["answer"]
