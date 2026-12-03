@@ -35,8 +35,10 @@ FROM runtime-base AS scanner-worker
 ARG SEMGREP_VERSION=1.187.0
 USER root
 COPY --from=scanner-download /usr/local/bin/gitleaks /usr/local/bin/trivy /usr/local/bin/
-RUN pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"
-ENV SEMGREP_SEND_METRICS=off SEMGREP_METRICS_URL=off
+RUN pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}" \
+    && mkdir -p /home/sentinel \
+    && chown 10001:10001 /home/sentinel
+ENV HOME=/home/sentinel SEMGREP_SEND_METRICS=off SEMGREP_METRICS_URL=off
 USER 10001:10001
 CMD ["celery", "-A", "app.tasks:celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
 
