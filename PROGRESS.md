@@ -19,3 +19,6 @@
 
 - 2026-12-03: Added optional Slack/Discord webhook delivery for scan completion/failure. Destination validation accepts only the providers HTTPS webhook paths, disables redirects, limits payloads and treats delivery errors as non-fatal. Local mocked delivery/security tests pass; no live webhook credentials were used.
 - 2026-12-03: The first Trivy SBOM Compose run failed because Trivy interpreted `--output -` as a file path in the read-only worker image. The adapter now omits `--output` to use Trivy stdout; the next run will verify actual output.
+
+- 2026-12-03: GitHub Actions run 47057712228 passed all jobs: backend (including 29 tests plus one platform skip, Ruff and pip-audit), frontend (Vitest/build/audit), desktop/mobile Playwright, Compose PostgreSQL/Redis/Celery queued Gitleaks scan plus Trivy CycloneDX SBOM, and API/worker/frontend image and repository secret/IaC scans.
+- Remaining: GitHub OAuth/installation authorization and import require an app configuration; formal penetration/load assessment remains an external review. Scheduled dispatch/cancellation needs dedicated Compose coverage.

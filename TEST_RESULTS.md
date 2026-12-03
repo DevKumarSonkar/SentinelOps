@@ -15,7 +15,7 @@ Latest local verification after the current backend/frontend changes, before pus
 
 ## Remaining verification and limitations
 
-- The worker image contains pinned Gitleaks, Trivy and Semgrep binaries. Compose run 47055046956 completed a queued real Gitleaks scan and persisted a normalized finding. The SBOM API/UI path and bounded parser have local coverage. The first Trivy CLI attempt used an invalid output path; it has been fixed to capture stdout and awaits Compose CI verification.
+- The worker image contains pinned Gitleaks, Trivy and Semgrep binaries. Compose run 47055046956 completed a queued real Gitleaks scan and persisted a normalized finding. The SBOM API/UI path and bounded parser have local coverage. Compose run 47057712228 verified actual Trivy CycloneDX output and download through the worker.
 - Verify PostgreSQL/Redis/Celery scheduled scans, progress and cancellation end-to-end in Docker Compose.
 - GitHub OAuth/import is not implemented. Slack/Discord webhook behavior is unit-tested with mocked HTTP calls, but no live credentials were configured.
 - OpenAI-compatible analyst calls require configured credentials and have not been verified against a live provider; deterministic fallback is covered.
@@ -25,6 +25,8 @@ Latest local verification after the current backend/frontend changes, before pus
 
 - SBOM unit/API checks: bounded Trivy command and CycloneDX validation covered; persistence, download content type and cross-account denial pass.
 - Local frontend after SBOM UI controls: Vitest 1 passed, production build passed, and Playwright desktop/mobile 2 passed.
-- Compose run 47055046956 passed the Compose real scan job but its separate repository secret scan failed because the synthetic token literal was in the workflow source. The fixture is now dynamically assembled from split strings to keep the repository secret gate enabled.
+- Earlier Compose and CI runs exposed fixture and scanner output issues; both were corrected. GitHub Actions run 47057712228 passed all jobs, including split synthetic-token secret scanning and the real Compose SBOM workflow.
 
 - Webhook adapter: mocked Slack/Discord payload and URL allowlist tests pass; redirects, non-HTTPS URLs, untrusted hosts and delivery errors are safely rejected/handled.
+
+- Latest remote verification: [GitHub Actions run 47057712228](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47057712228) succeeded across backend, frontend, E2E, Compose smoke and container-security jobs. Compose generated a Gitleaks finding and CycloneDX SBOM through PostgreSQL/Redis/Celery.
