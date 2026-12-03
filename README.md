@@ -62,7 +62,7 @@ pytest -q --cov=app
 cd frontend; npm install; npm run build; npm test
 ```
 
-GitHub Actions runs Ruff, backend tests and coverage, Alembic migration, pip-audit, frontend unit tests/build, npm audit, Playwright E2E, Docker image builds, Trivy image scans, and a repository secrets/IaC scan. The prior verified run [47043287916](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47043287916) passed for the previous revision. Latest local verification: backend 23 passed/1 skipped with 85% coverage, Ruff passed, five fresh SQLite migrations passed, pip-audit found no known vulnerabilities, Vitest 1 passed, frontend build passed, Playwright desktop/mobile 2 passed, and npm audit found 0 vulnerabilities. The current revision's Docker/Trivy CI run is pending; see [TEST_RESULTS.md](TEST_RESULTS.md).
+GitHub Actions runs Ruff, backend tests and coverage, Alembic migration, pip-audit, frontend unit tests/build, npm audit, Playwright E2E, Docker image builds, Trivy image scans, and a repository secrets/IaC scan. Latest GitHub Actions run [47053247994](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47053247994) passed the backend, frontend, Playwright E2E and container-security jobs; it built and smoke-tested the scanner worker and passed image and repository scans. Latest local verification: backend 23 passed/1 skipped with 85% coverage, Ruff passed, five fresh SQLite migrations passed, pip-audit found no known vulnerabilities, Vitest 1 passed, frontend build passed, Playwright desktop/mobile 2 passed, and npm audit found 0 vulnerabilities. Docker Compose PostgreSQL/Redis/Celery execution is not yet end-to-end verified; see [TEST_RESULTS.md](TEST_RESULTS.md).
 
 ## Limitations
 

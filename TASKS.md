@@ -22,18 +22,18 @@
 - [x] Add Prometheus-compatible `/metrics` endpoint.
 - [x] Add Playwright workflow tests for desktop and mobile and include an E2E CI job; latest local run passed 2 browser tests.
 - [x] Measure current backend coverage after business-logic changes; 85% total coverage across 23 passing tests (one platform-dependent symlink test skipped).
-- [x] Add pinned Gitleaks, Trivy and Semgrep versions with release checksum verification to a dedicated worker image; keep the API image separate. CI verification is pending the next push.
+- [x] Add pinned Gitleaks, Trivy and Semgrep versions with release checksum verification to a dedicated worker image; keep the API image separate. CI 47053247994 built the image and verified all three non-root CLI commands.
 - [ ] Implement GitHub OAuth/installation authorization and import. Current repository scanning uses only local paths under configured authorized roots.
 - [ ] Add external notification providers; only in-app notifications are implemented.
 - [ ] Add SBOM generation and formal notification integrations.
 - [x] Review local path boundaries, symlink escapes, fixed-argv subprocess execution, scan time/output/queue bounds, cross-account access, cancellation, prompt-data redaction, CSV formula injection, and security headers; add focused regression coverage.
-- [ ] Run a formal penetration test and verify PostgreSQL/Redis/Celery behavior in Docker Compose.
+- [ ] Run a formal penetration test and verify the Compose PostgreSQL/Redis/Celery queued real scan workflow (the first fixture was allowlisted; corrected synthetic token pattern is pending CI).
 - [ ] Review OpenAPI, dependency pinning/update strategy, Docker Compose ergonomics and docs after the features above land.
-- [ ] Push this milestone and verify its GitHub Actions run, including scanner-worker image build and CLI smoke checks.
+- [x] Push this milestone and verify its GitHub Actions run 47053247994, including scanner-worker image build and CLI smoke checks.
 
 ## Known environment constraints
 
-- [ ] Run the current Docker build and Trivy workflow after the latest worker image changes; Docker is not installed locally.
+- [x] Run current Docker image builds and Trivy checks in CI (run 47053247994); Docker is not installed locally.
 - [ ] Verify PostgreSQL/Redis worker execution end-to-end in Docker Compose.
 - [x] Re-run Playwright after the latest UI changes; 2 desktop/mobile tests passed locally.
 - [ ] No GitHub OAuth or external notification provider is configured; use synthetic credentials/mocks only.

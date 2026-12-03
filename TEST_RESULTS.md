@@ -11,14 +11,14 @@ Latest local verification after the current backend/frontend changes, before pus
 - Browser end-to-end: Playwright desktop and mobile workflows **2 passed**, including the analyst deterministic fallback path.
 - JavaScript dependency review: `npm audit` reported **0 vulnerabilities**.
 - Defensive review: checked local root canonicalization/symlink boundaries, fixed scanner argument vectors with no shell, bounded time/output/finding counts, account isolation, queue cancellation/capacity behavior, AI redaction and CSV formula injection. Regression tests cover these paths where practical. This was not a formal penetration test.
-- Docker/Trivy: the current revision has not yet been pushed/run in GitHub Actions. Docker is not available locally. The earlier run [47043287916](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47043287916) passed image and repository security scans for a previous revision; it is not evidence for this current milestone.
+- Docker/Trivy: Docker is unavailable locally. GitHub Actions run [47053247994](https://github.com/DevKumarSonkar/SentinelOps/actions/runs/47053247994) passed API, scanner-worker and frontend image builds, Gitleaks 8.30.1 / Trivy 0.77.0 / Semgrep 1.187.0 worker CLI smoke checks, API/frontend HIGH/CRITICAL Trivy scans, and repository secret/IaC scanning.
 
 ## Remaining verification and limitations
 
-- The worker image still needs Gitleaks, Trivy and Semgrep binaries installed before real scanner execution is available in Compose.
+- The worker image now contains pinned Gitleaks, Trivy and Semgrep binaries. Scanner execution against a real authorized repository and Compose queue behavior still need end-to-end verification.
 - Verify PostgreSQL/Redis/Celery scheduled scans, progress and cancellation end-to-end in Docker Compose.
 - GitHub OAuth/import and external notification providers are not implemented.
 - OpenAI-compatible analyst calls require configured credentials and have not been verified against a live provider; deterministic fallback is covered.
 - No formal penetration test, production load test or deployment assessment has been performed.
 
-- Remote GitHub Actions run 47051784632: backend, frontend, E2E, and container-security jobs all succeeded (API and frontend Trivy HIGH/CRITICAL gates plus filesystem secrets/IaC scan). This result predates the dedicated scanner-worker Dockerfile change.
+- Compose smoke run 47054272295: the stack built and started; registration and queue dispatch reached a completed real scan, but the synthetic AWS example key was allowlisted and produced no finding. The fixture was changed to a synthetic GitHub token pattern so the CI assertion can verify finding persistence. This failure did not weaken scanner behavior or assertions.
