@@ -125,6 +125,7 @@ class Scan(Base):
     task_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sbom_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     findings: Mapped[list["Finding"]] = relationship(cascade="all, delete-orphan")
 
 
@@ -221,7 +222,7 @@ class AccountSettingsIn(BaseModel):
 
 
 class ScanIn(BaseModel):
-    mode: Literal["demo", "real"] = "demo"
+    mode: Literal["demo", "real", "sbom"] = "demo"
 
 
 class AnalystAskIn(BaseModel):
@@ -675,11 +676,12 @@ def start_scan(
     ).all()
     if len(active_total) >= 100:
         raise HTTPException(503, "Scan queue is at capacity; retry later")
-    if body.mode == "real" and not repo.source_path:
+    if body.mode in ("real", "sbom") and not repo.source_path:
         raise HTTPException(
-            422, "A configured authorized local repository path is required for real scans"
+            422,
+            "A configured authorized local repository path is required for real scans and SBOM generation",
         )
-    if body.mode == "real" and not settings.scan_queue_enabled:
+    if body.mode in ("real", "sbom") and not settings.scan_queue_enabled:
         raise HTTPException(503, "Background scanning is disabled; enable the worker and Redis")
     scan = Scan(
         repository_id=repo.id,
@@ -745,7 +747,27 @@ def scan_status(
         "started_at": scan.started_at.isoformat(),
         "error": scan.error,
         "finding_count": len(scan.findings),
+        "sbom_ready": bool(scan.sbom_json),
     }
+
+
+@app.get("/api/scans/{scan_id}/sbom")
+def download_sbom(
+    scan_id: int, user: User = Depends(current_user), db: Session = Depends(db_session)
+):
+    scan = db.get(Scan, scan_id)
+    if scan is None or scan.mode != "sbom":
+        raise HTTPException(404, "SBOM report not found")
+    owned_repo(db, user, scan.repository_id)
+    if scan.status != "completed" or not scan.sbom_json:
+        raise HTTPException(409, "SBOM generation has not completed")
+    return Response(
+        content=scan.sbom_json,
+        media_type="application/vnd.cyclonedx+json",
+        headers={
+            "Content-Disposition": f'attachment; filename="sentinelops-repository-{scan.repository_id}-sbom.json"'
+        },
+    )
 
 
 @app.post("/api/scans/{scan_id}/cancel")

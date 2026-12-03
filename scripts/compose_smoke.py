@@ -57,12 +57,27 @@ def main() -> None:
                 raise AssertionError(
                     f"Gitleaks completed without detecting the synthetic fixture: {state}"
                 )
-            print("Compose queued Gitleaks scan completed and persisted a normalized finding.")
-            return
+            break
         if state["status"] == "failed":
             raise AssertionError(f"Compose scan failed: {state.get('error')}")
         time.sleep(2)
-    raise TimeoutError("Compose Gitleaks scan did not complete within 180 seconds")
+    else:
+        raise TimeoutError("Compose Gitleaks scan did not complete within 180 seconds")
+
+    sbom = request(f"/api/repositories/{repo['id']}/scans", "POST", {"mode": "sbom"}, token)
+    deadline = time.monotonic() + 180
+    while time.monotonic() < deadline:
+        state = request(f"/api/scans/{sbom['id']}", token=token)
+        if state["status"] == "completed":
+            report = request(f"/api/scans/{sbom['id']}/sbom", token=token)
+            if report.get("bomFormat") != "CycloneDX":
+                raise AssertionError(f"Trivy returned an invalid CycloneDX SBOM: {report}")
+            print("Compose queued Gitleaks scan and Trivy CycloneDX SBOM completed successfully.")
+            return
+        if state["status"] == "failed":
+            raise AssertionError(f"Compose SBOM generation failed: {state.get('error')}")
+        time.sleep(2)
+    raise TimeoutError("Compose SBOM generation did not complete within 180 seconds")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 """Celery tasks for bounded repository scans."""
 
+import json
 from datetime import UTC, datetime, timedelta
 
 from celery import Celery
@@ -29,7 +30,12 @@ celery_app.conf.update(
 
 @celery_app.task(name="sentinelops.execute_scan", bind=True, acks_late=True)
 def execute_scan(self, scan_id: int) -> dict:
-    from .scanner_adapters import ScannerExecutionError, ScannerUnavailable, scan_directory
+    from .scanner_adapters import (
+        ScannerExecutionError,
+        ScannerUnavailable,
+        generate_sbom,
+        scan_directory,
+    )
 
     with SessionLocal() as db:
         scan = db.get(Scan, scan_id)
@@ -44,9 +50,15 @@ def execute_scan(self, scan_id: int) -> dict:
         scan.status = "running"
         scan.progress = 1
         db.commit()
+        sbom_output = None
         try:
             if scan.mode == "demo":
                 results = DemoScanner().scan(repo)
+            elif scan.mode == "sbom":
+                if not repo.source_path:
+                    raise ValueError("Repository has no authorized local source directory")
+                sbom_output = json.dumps(generate_sbom(repo.source_path), separators=(",", ":"))
+                results = []
             else:
                 if not repo.source_path:
                     raise ValueError("Repository has no authorized local source directory")
@@ -73,6 +85,8 @@ def execute_scan(self, scan_id: int) -> dict:
                 scan.status = "cancelled"
                 db.commit()
                 return {"status": scan.status}
+            if sbom_output is not None:
+                scan.sbom_json = sbom_output
             seen = set()
             for result in results:
                 key = (
@@ -91,8 +105,12 @@ def execute_scan(self, scan_id: int) -> dict:
             db.add(
                 Notification(
                     user_id=repo.owner_id,
-                    title="Repository scan completed",
-                    body=f"{repo.name}: {len(seen)} findings recorded ({scan.mode} mode).",
+                    title="Software bill of materials generated"
+                    if scan.mode == "sbom"
+                    else "Repository scan completed",
+                    body=f"{repo.name}: CycloneDX SBOM is ready."
+                    if scan.mode == "sbom"
+                    else f"{repo.name}: {len(seen)} findings recorded ({scan.mode} mode).",
                 )
             )
             db.commit()

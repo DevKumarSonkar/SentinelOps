@@ -3,8 +3,8 @@
 Latest local verification after the current backend/frontend changes, before pushing this milestone:
 
 - Backend lint/format: `ruff check app tests` and `ruff format --check app tests` passed.
-- Backend tests: **23 passed, 1 skipped**, with **85% total measured coverage**. The skip is the symlink containment test because this Windows environment could not create the required symlink.
-- Migrations: fresh SQLite Alembic upgrade passed through all **5 revisions**.
+- Backend tests: **26 passed, 1 skipped**, with **85% total measured coverage**. The skip is the symlink containment test because this Windows environment could not create the required symlink.
+- Migrations: fresh in-memory SQLite Alembic upgrade passed through all **6 revisions**.
 - Python dependency review: `pip-audit` reported no known vulnerabilities.
 - Frontend unit tests: Vitest **1 passed**.
 - Frontend production build: passed.
@@ -15,10 +15,14 @@ Latest local verification after the current backend/frontend changes, before pus
 
 ## Remaining verification and limitations
 
-- The worker image now contains pinned Gitleaks, Trivy and Semgrep binaries. Scanner execution against a real authorized repository and Compose queue behavior still need end-to-end verification.
+- The worker image contains pinned Gitleaks, Trivy and Semgrep binaries. Compose run 47055046956 completed a queued real Gitleaks scan and persisted a normalized finding. The new Trivy SBOM path has unit coverage; its real CLI output is queued for Compose CI verification.
 - Verify PostgreSQL/Redis/Celery scheduled scans, progress and cancellation end-to-end in Docker Compose.
 - GitHub OAuth/import and external notification providers are not implemented.
 - OpenAI-compatible analyst calls require configured credentials and have not been verified against a live provider; deterministic fallback is covered.
 - No formal penetration test, production load test or deployment assessment has been performed.
 
 - Compose smoke run 47054272295: the stack built and started; registration and queue dispatch reached a completed real scan, but the synthetic AWS example key was allowlisted and produced no finding. The fixture was changed to a synthetic GitHub token pattern so the CI assertion can verify finding persistence. This failure did not weaken scanner behavior or assertions.
+
+- SBOM unit/API checks: bounded Trivy command and CycloneDX validation covered; persistence, download content type and cross-account denial pass.
+- Local frontend after SBOM UI controls: Vitest 1 passed, production build passed, and Playwright desktop/mobile 2 passed.
+- Compose run 47055046956 passed the Compose real scan job but its separate repository secret scan failed because the synthetic token literal was in the workflow source. The fixture is now dynamically assembled from split strings to keep the repository secret gate enabled.

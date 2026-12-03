@@ -7,6 +7,7 @@ from app.scanner_adapters import (
     ScanOutputLimitExceeded,
     _reject_symlink_escape,
     _run_bounded,
+    generate_sbom,
     normalize_report,
     scan_directory,
 )
@@ -106,6 +107,29 @@ def test_bounded_runner_limits_output_and_timeout():
 def test_scan_requires_existing_local_directory(tmp_path):
     with pytest.raises(ValueError, match="existing local directory"):
         scan_directory("gitleaks", tmp_path / "missing")
+
+
+def test_generate_sbom_validates_cyclonedx_and_uses_fixed_trivy_command(monkeypatch, tmp_path):
+    source = tmp_path.resolve()
+    monkeypatch.setattr("app.scanner_adapters.shutil.which", lambda _: "trivy-bin")
+    calls = []
+
+    def fake_run(command, timeout, limit):
+        calls.append(command)
+        return 0, b'{"bomFormat":"CycloneDX","specVersion":"1.6","components":[]}'
+
+    monkeypatch.setattr("app.scanner_adapters._run_bounded", fake_run)
+    report = generate_sbom(source)
+    assert report["bomFormat"] == "CycloneDX"
+    assert calls[0][1:7] == ["fs", "--format", "cyclonedx", "--output", "-", "--quiet"]
+    assert calls[0][-1] == str(source)
+
+
+def test_generate_sbom_rejects_non_cyclonedx_output(monkeypatch, tmp_path):
+    monkeypatch.setattr("app.scanner_adapters.shutil.which", lambda _: "trivy-bin")
+    monkeypatch.setattr("app.scanner_adapters._run_bounded", lambda *args: (0, b'{"Results":[]}'))
+    with pytest.raises(ScannerExecutionError, match="invalid CycloneDX"):
+        generate_sbom(tmp_path)
 
 
 def test_symlink_outside_authorized_tree_is_rejected(tmp_path):

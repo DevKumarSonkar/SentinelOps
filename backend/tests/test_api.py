@@ -470,6 +470,43 @@ def test_real_scan_worker_normalizes_and_persists_results(monkeypatch, tmp_path)
     assert result[0]["scanner"] == "trivy" and result[0]["identifier"] == "CVE-2025-1234"
 
 
+def test_sbom_worker_persists_cyclonedx_and_owner_scoped_download(monkeypatch, tmp_path):
+    register("sbom-owner@example.test")
+    headers = login("sbom-owner@example.test")
+    root = tmp_path / "authorized"
+    source = root / "repo"
+    source.mkdir(parents=True)
+    monkeypatch.setattr(settings, "authorized_repo_roots", str(root))
+    monkeypatch.setattr(settings, "scan_queue_enabled", True)
+    repo = client.post(
+        "/api/repositories",
+        headers=headers,
+        json={"name": "sbom-local", "local_path": str(source)},
+    ).json()
+    from app.tasks import execute_scan
+
+    class Enqueued:
+        id = "sbom-task-id"
+
+    monkeypatch.setattr(execute_scan, "apply_async", lambda args: Enqueued())
+    queued = client.post(
+        f"/api/repositories/{repo['id']}/scans", headers=headers, json={"mode": "sbom"}
+    )
+    assert queued.status_code == 201 and queued.json()["status"] == "queued"
+    report = {"bomFormat": "CycloneDX", "specVersion": "1.6", "components": []}
+    monkeypatch.setattr("app.scanner_adapters.generate_sbom", lambda path: report)
+    assert execute_scan.run(queued.json()["id"])["status"] == "completed"
+    status = client.get(f"/api/scans/{queued.json()['id']}", headers=headers).json()
+    assert status["sbom_ready"] is True
+    downloaded = client.get(f"/api/scans/{queued.json()['id']}/sbom", headers=headers)
+    assert downloaded.status_code == 200
+    assert downloaded.headers["content-type"].startswith("application/vnd.cyclonedx+json")
+    assert downloaded.json() == report
+    register("sbom-other@example.test")
+    other = login("sbom-other@example.test")
+    assert client.get(f"/api/scans/{queued.json()['id']}/sbom", headers=other).status_code == 404
+
+
 def test_analyst_redacts_provider_context_and_uses_fallback(monkeypatch):
     register("analyst@example.test")
     headers = login("analyst@example.test")

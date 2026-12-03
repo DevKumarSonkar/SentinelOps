@@ -52,7 +52,7 @@ Passwords use Argon2 hashing; access tokens are signed, short-lived JWTs. Refres
 For the first administrator, configure a private `INITIAL_ADMIN_TOKEN` before signup and enter it once in the registration form. Later accounts default to developer; administrators can assign roles in Settings. The bootstrap token stops creating administrators after one admin exists.
 
 
-OpenAPI is served at `/docs`; routes cover authentication and account settings, repositories, scan job progress/cancellation, findings and suppressions, schedules, policies, trends, notifications, analyst guidance, audit events and JSON/CSV/SARIF reports. `/metrics` exposes Prometheus metrics. Resource operations require an access token and are owner-scoped.
+OpenAPI is served at `/docs`; routes cover authentication and account settings, repositories, scan job progress/cancellation, findings and suppressions, schedules, policies, trends, notifications, analyst guidance, audit events and JSON/CSV/SARIF reports and CycloneDX SBOM exports. `/metrics` exposes Prometheus metrics. Resource operations require an access token and are owner-scoped.
 
 ## Development and tests
 
@@ -66,7 +66,7 @@ GitHub Actions runs Ruff, backend tests and coverage, Alembic migration, pip-aud
 
 ## Limitations
 
-Real scanner adapters, queueing, scheduling, in-app notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans use pinned, checksum-verified scanner executables in the dedicated worker image. Local source access is limited to explicitly configured roots. GitHub OAuth/import and external notification providers remain unimplemented. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
+Real scanner adapters, queueing, scheduling, in-app notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans and CycloneDX SBOM generation use pinned, checksum-verified scanner executables in the dedicated worker image. Local source access is limited to explicitly configured roots. GitHub OAuth/import and external notification providers and GitHub OAuth/import remain unimplemented. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
 
 ## Roadmap
 

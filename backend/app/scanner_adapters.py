@@ -75,6 +75,35 @@ def scanner_command(scanner: str, source: Path) -> ScannerSpec:
     raise ValueError(f"Unsupported scanner: {scanner}")
 
 
+def generate_sbom(
+    source_dir: str | Path,
+    *,
+    timeout_seconds: int = 120,
+    max_output_bytes: int = 16 * 1024 * 1024,
+) -> dict[str, Any]:
+    """Generate a bounded CycloneDX SBOM from an authorized local directory."""
+    if not 1 <= timeout_seconds <= 600:
+        raise ValueError("timeout_seconds must be between 1 and 600")
+    if not 1024 <= max_output_bytes <= 64 * 1024 * 1024:
+        raise ValueError("max_output_bytes must be between 1 KiB and 64 MiB")
+    source = _authorized_directory(source_dir)
+    _reject_symlink_escape(source)
+    executable = shutil.which("trivy")
+    if not executable:
+        raise ScannerUnavailable("trivy is not installed")
+    command = [executable, "fs", "--format", "cyclonedx", "--output", "-", "--quiet", str(source)]
+    return_code, captured = _run_bounded(command, timeout_seconds, max_output_bytes)
+    if return_code != 0:
+        raise ScannerExecutionError(f"trivy SBOM generation exited with status {return_code}")
+    try:
+        report = json.loads(captured.decode("utf-8", errors="strict"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ScannerExecutionError("trivy emitted an invalid CycloneDX report") from exc
+    if not isinstance(report, dict) or report.get("bomFormat") != "CycloneDX":
+        raise ScannerExecutionError("trivy emitted an invalid CycloneDX report")
+    return report
+
+
 def _authorized_directory(source_dir: str | Path) -> Path:
     try:
         path = Path(source_dir).expanduser().resolve(strict=True)
