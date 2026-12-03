@@ -81,3 +81,26 @@ jobs:
           scanners: secret,misconfig
           severity: HIGH,CRITICAL
           exit-code: '1'
+
+  compose-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      POSTGRES_PASSWORD: ci-synthetic-postgres-password
+      SECRET_KEY: ci-synthetic-secret-key-for-compose-smoke-only-123456
+      INITIAL_ADMIN_TOKEN: synthetic-admin-token
+      SCAN_QUEUE_ENABLED: "true"
+      SCANNER_LIST: gitleaks
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare synthetic authorized repository
+        run: |
+          mkdir -p authorized-repos/smoke
+          printf '%s\n' 'AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE' > authorized-repos/smoke/fixture.env
+      - name: Start PostgreSQL, Redis, API, scanner worker and scheduler
+        run: docker compose up --build --detach --wait --wait-timeout 600
+      - name: Verify registration, queued real scan, Gitleaks and persisted finding
+        run: python scripts/compose_smoke.py
+      - name: Stop Compose stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans
