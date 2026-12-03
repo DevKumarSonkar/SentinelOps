@@ -96,7 +96,7 @@ jobs:
       - name: Prepare synthetic authorized repository
         run: |
           mkdir -p authorized-repos/smoke
-          printf '%s\n' 'GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r' > authorized-repos/smoke/fixture.txt
+          printf '%s\n' 'GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8' > authorized-repos/smoke/fixture.txt
       - name: Start PostgreSQL, Redis, API, scanner worker and scheduler
         run: docker compose up --build --detach --wait --wait-timeout 600
       - name: Verify registration, queued real scan, Gitleaks and persisted finding
