@@ -51,6 +51,7 @@ services:
     build:
       context: .
       dockerfile: backend/Dockerfile
+      target: scanner-worker
     command: ["celery", "-A", "app.tasks:celery_app", "worker", "--loglevel=INFO", "--concurrency=1"]
     environment:
       DATABASE_URL: postgresql+psycopg://sentinelops:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env before starting}@db:5432/sentinelops

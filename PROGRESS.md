@@ -7,5 +7,7 @@
 - 2026-12-03: Added PostgreSQL/Redis/Celery worker and scheduler Compose services, migrations, non-root images, CI dependency/code/security checks and Playwright desktop/mobile workflow.
 - 2026-12-03: Latest local verification: Ruff check/format passed; backend 23 passed, 1 skipped with 85% coverage; fresh SQLite migration through five revisions passed; pip-audit found no known vulnerabilities; Vitest 1 passed; frontend build passed; Playwright 2 passed; npm audit found 0 vulnerabilities. See TEST_RESULTS.md.
 - 2026-12-03: Completed a focused defensive review and added regression checks for local path/symlink boundaries, shell-free scanner invocation, bounded jobs, access control, AI redaction, CSV formula injection and security headers. This is not a formal penetration test.
-- 2026-12-03: Current Docker image build/Trivy CI is pending the push of this milestone. The prior passing run applies to an earlier revision only. Playwright was rerun after the latest UI changes and passed on desktop/mobile.
-- Pending: Install scanner binaries in the worker image and validate PostgreSQL/Redis/Celery operation end-to-end. GitHub OAuth/import and external notification providers remain unimplemented.
+- 2026-12-03: Remote run 47051784632 passed backend, frontend, Playwright E2E, API/frontend container scans and filesystem secret/IaC scan. Dedicated scanner worker image validation is queued for the next CI run.
+- Pending: Validate PostgreSQL/Redis/Celery operation end-to-end. GitHub OAuth/import and external notification providers remain unimplemented.
+
+- 2026-12-03: Latest pushed CI run 47051784632 passed backend, frontend, Playwright E2E and container-security jobs, including API/frontend image scans and repository secret/IaC scan. Added pinned, checksum-verified scanner binaries to a dedicated worker image; local Docker is unavailable, so this change is queued for CI verification.

@@ -26,7 +26,7 @@ Open http://localhost:5173. API docs are at http://127.0.0.1:8000/docs. The desk
 
 ## Docker
 
-`docker compose up --build` starts PostgreSQL, Redis, API, Celery worker, scheduler and frontend. Copy `.env.example` to `.env`, replace all placeholder values with unique random values, and keep `.env` private. The Compose setup mounts `./authorized-repos` read-only at `/authorized-repos`; configure `AUTHORIZED_REPO_ROOTS` to that path to enable local source scans. The current worker image does not yet install Gitleaks, Trivy or Semgrep binaries, so real scans require installing the tools in the worker image. Docker is optional for local UI/API development.
+`docker compose up --build` starts PostgreSQL, Redis, API, Celery worker, scheduler and frontend. Copy `.env.example` to `.env`, replace all placeholder values with unique random values, and keep `.env` private. The Compose setup mounts `./authorized-repos` read-only at `/authorized-repos`; configure `AUTHORIZED_REPO_ROOTS` to that path to enable local source scans. The worker image installs pinned Gitleaks, Trivy and Semgrep versions; these tools are isolated from the smaller API image. The scanner binaries are checksum-verified during image build. Docker is optional for local UI/API development.
 
 ## Architecture
 
@@ -45,7 +45,7 @@ flowchart LR
 
 ## Security model
 
-Passwords use Argon2 hashing; access tokens are signed, short-lived JWTs. Refresh-token digests, roles, repositories, findings and audit events are persisted; rate limits use an in-process throttle. Local scans are limited to configured authorized roots, use fixed scanner commands without a shell, and apply time/output bounds. Repository scripts are not executed. Scanner binaries still need installation in the worker image, and GitHub OAuth/import is not implemented. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
+Passwords use Argon2 hashing; access tokens are signed, short-lived JWTs. Refresh-token digests, roles, repositories, findings and audit events are persisted; rate limits use an in-process throttle. Local scans are limited to configured authorized roots, use fixed scanner commands without a shell, and apply time/output bounds. Repository scripts are not executed. The dedicated worker image includes pinned scanner binaries; GitHub OAuth/import is not implemented. See [SECURITY.md](SECURITY.md) and [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## API surface
 
@@ -66,11 +66,11 @@ GitHub Actions runs Ruff, backend tests and coverage, Alembic migration, pip-aud
 
 ## Limitations
 
-Real scanner adapters, queueing, scheduling, in-app notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans require scanner executables in the worker runtime; the current worker image does not install them yet. Local source access is limited to explicitly configured roots. GitHub OAuth/import and external notification providers remain unimplemented. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
+Real scanner adapters, queueing, scheduling, in-app notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans use pinned, checksum-verified scanner executables in the dedicated worker image. Local source access is limited to explicitly configured roots. GitHub OAuth/import and external notification providers remain unimplemented. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
 
 ## Roadmap
 
-1. Add scanner binaries to an isolated worker image and verify end-to-end Docker/Redis/PostgreSQL scanning and cancellation.
+1. Verify end-to-end Docker/Redis/PostgreSQL scanning and cancellation.
 2. Verify Docker/Trivy and PostgreSQL/Redis/Celery end-to-end in CI/Compose.
 3. Implement least-privilege GitHub OAuth/import; do not accept arbitrary clone URLs.
 4. Add external notification providers, SBOM generation and strengthen operational monitoring/security review.

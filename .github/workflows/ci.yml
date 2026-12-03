@@ -59,6 +59,10 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+      - name: Build scanner worker image
+        run: docker build --target scanner-worker -f backend/Dockerfile -t sentinelops-worker:ci .
+      - name: Verify scanner executables
+        run: docker run --rm sentinelops-worker:ci sh -c 'gitleaks version && trivy --version && semgrep --version'
       - name: Build frontend image
         run: docker build -f frontend/Dockerfile -t sentinelops-web:ci .
       - name: Scan frontend image

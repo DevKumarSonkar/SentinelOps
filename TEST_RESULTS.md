@@ -20,3 +20,5 @@ Latest local verification after the current backend/frontend changes, before pus
 - GitHub OAuth/import and external notification providers are not implemented.
 - OpenAI-compatible analyst calls require configured credentials and have not been verified against a live provider; deterministic fallback is covered.
 - No formal penetration test, production load test or deployment assessment has been performed.
+
+- Remote GitHub Actions run 47051784632: backend, frontend, E2E, and container-security jobs all succeeded (API and frontend Trivy HIGH/CRITICAL gates plus filesystem secrets/IaC scan). This result predates the dedicated scanner-worker Dockerfile change.
