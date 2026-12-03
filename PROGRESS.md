@@ -16,3 +16,6 @@
 
 - 2026-12-03: Added bounded Trivy CycloneDX SBOM generation in the scanner worker, per-scan persistence and owner-scoped download; the dashboard Reports page and repository actions can generate/download SBOMs. Backend tests pass 26/1 skipped at 85% coverage, six fresh SQLite migration revisions pass, frontend build/unit tests pass and desktop/mobile Playwright passes. The current Compose smoke test is being extended to verify real Trivy SBOM output.
 - 2026-12-03: Compose workflow 47055046956 successfully started PostgreSQL, Redis, API, worker and scheduler and completed a queued Gitleaks scan with a normalized finding. Its separate repository Trivy secret scan caught the synthetic token literal in the CI script; the fixture is now split into string fragments and the pipeline rerun is pending.
+
+- 2026-12-03: Added optional Slack/Discord webhook delivery for scan completion/failure. Destination validation accepts only the providers HTTPS webhook paths, disables redirects, limits payloads and treats delivery errors as non-fatal. Local mocked delivery/security tests pass; no live webhook credentials were used.
+- 2026-12-03: The first Trivy SBOM Compose run failed because Trivy interpreted `--output -` as a file path in the read-only worker image. The adapter now omits `--output` to use Trivy stdout; the next run will verify actual output.

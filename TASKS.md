@@ -24,9 +24,8 @@
 - [x] Measure current backend coverage after business-logic changes; 85% total coverage across 23 passing tests (one platform-dependent symlink test skipped).
 - [x] Add pinned Gitleaks, Trivy and Semgrep versions with release checksum verification to a dedicated worker image; keep the API image separate. CI 47053247994 built the image and verified all three non-root CLI commands.
 - [ ] Implement GitHub OAuth/installation authorization and import. Current repository scanning uses only local paths under configured authorized roots.
-- [ ] Add external notification providers; only in-app notifications are implemented.
 - [x] Generate and download CycloneDX SBOMs through bounded Trivy work in the authorized scanner worker; Compose smoke coverage is pending CI.
-- [ ] Add provider-backed external notifications (Slack/Discord webhook support).
+- [x] Add opt-in Slack/Discord webhook notifications with HTTPS host/path allowlists, no redirects, bounded payloads and failure isolation.
 - [x] Review local path boundaries, symlink escapes, fixed-argv subprocess execution, scan time/output/queue bounds, cross-account access, cancellation, prompt-data redaction, CSV formula injection, and security headers; add focused regression coverage.
 - [x] Verify PostgreSQL/Redis/Celery queued real Gitleaks scanning in Compose CI (run 47055046956).
 - [ ] Run a formal penetration test and production load assessment.
@@ -36,6 +35,7 @@
 ## Known environment constraints
 
 - [x] Run current Docker image builds and Trivy checks in CI (run 47053247994); Docker is not installed locally.
-- [ ] Verify PostgreSQL/Redis worker execution end-to-end in Docker Compose.
+- [x] Verify a queued real Gitleaks scan through PostgreSQL/Redis/Celery in Compose CI.
+- [ ] Verify Trivy SBOM generation in Compose CI and scheduled scan/cancellation behavior.
 - [x] Re-run Playwright after the latest UI changes; 2 desktop/mobile tests passed locally.
-- [ ] No GitHub OAuth or external notification provider is configured; use synthetic credentials/mocks only.
+- [ ] GitHub OAuth/import and production webhook credentials are not configured; notification tests use mocked providers only.

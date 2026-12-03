@@ -1,6 +1,6 @@
 # SentinelOps
 
-SentinelOps is a self-hosted repository security workspace. It provides account-scoped repository inventory, deterministic demo scans, bounded Gitleaks/Trivy/Semgrep adapters for authorized local directories, normalized findings, transparent risk scoring, an AI analyst with deterministic fallback, Celery-backed scan jobs, scheduled scans, in-app notifications, policies, expiring suppressions and machine-readable reports. Real scanning is available only when scanner binaries are installed in the worker runtime and the source is under an explicitly configured authorized root.
+SentinelOps is a self-hosted repository security workspace. It provides account-scoped repository inventory, deterministic demo scans, bounded Gitleaks/Trivy/Semgrep adapters for authorized local directories, normalized findings, transparent risk scoring, an AI analyst with deterministic fallback, Celery-backed scan jobs, scheduled scans, in-app and optional Slack/Discord webhook notifications, policies, expiring suppressions and machine-readable reports. Real scanning is available only when scanner binaries are installed in the worker runtime and the source is under an explicitly configured authorized root.
 
 ## Run locally
 
@@ -26,7 +26,7 @@ Open http://localhost:5173. API docs are at http://127.0.0.1:8000/docs. The desk
 
 ## Docker
 
-`docker compose up --build` starts PostgreSQL, Redis, API, Celery worker, scheduler and frontend. Copy `.env.example` to `.env`, replace all placeholder values with unique random values, and keep `.env` private. The Compose setup mounts `./authorized-repos` read-only at `/authorized-repos`; configure `AUTHORIZED_REPO_ROOTS` to that path to enable local source scans. The worker image installs pinned Gitleaks, Trivy and Semgrep versions; these tools are isolated from the smaller API image. The scanner binaries are checksum-verified during image build. Docker is optional for local UI/API development.
+`docker compose up --build` starts PostgreSQL, Redis, API, Celery worker, scheduler and frontend. Copy `.env.example` to `.env`, replace all placeholder values with unique random values, and keep `.env` private. The Compose setup mounts `./authorized-repos` read-only at `/authorized-repos`; configure `AUTHORIZED_REPO_ROOTS` to that path to enable local source scans. The worker image installs pinned Gitleaks, Trivy and Semgrep versions; these tools are isolated from the smaller API image. The scanner binaries are checksum-verified during image build. Set `NOTIFICATION_WEBHOOK_URL` to an incoming webhook on `hooks.slack.com` or a Discord webhook URL to opt into scan notifications. Docker is optional for local UI/API development.
 
 ## Architecture
 
@@ -66,14 +66,14 @@ GitHub Actions runs Ruff, backend tests and coverage, Alembic migration, pip-aud
 
 ## Limitations
 
-Real scanner adapters, queueing, scheduling, in-app notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans and CycloneDX SBOM generation use pinned, checksum-verified scanner executables in the dedicated worker image. Local source access is limited to explicitly configured roots. GitHub OAuth/import and external notification providers and GitHub OAuth/import remain unimplemented. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
+Real scanner adapters, queueing, scheduling, in-app and optional webhook notifications, persisted trends and scan comparisons, account settings, policy/suppression controls, AI redaction/fallback and metrics are implemented. Playwright desktop/mobile E2E is verified locally; PostgreSQL/Redis/Celery and Docker/Trivy verification for this current revision remain pending. Real scans and CycloneDX SBOM generation use pinned, checksum-verified scanner executables in the dedicated worker image. Local source access is limited to explicitly configured roots. GitHub OAuth/import remains unimplemented; webhook notification delivery is opt-in and has not been tested against a live workspace. SQLite is suitable for local evaluation, not concurrent production workloads. A focused defensive code review was performed; no formal penetration test or production assessment has been done.
 
 ## Roadmap
 
 1. Verify end-to-end Docker/Redis/PostgreSQL scanning and cancellation.
 2. Verify Docker/Trivy and PostgreSQL/Redis/Celery end-to-end in CI/Compose.
-3. Implement least-privilege GitHub OAuth/import; do not accept arbitrary clone URLs.
-4. Add external notification providers, SBOM generation and strengthen operational monitoring/security review.
+3. Implement least-privilege GitHub OAuth/installation authorization and import; do not accept arbitrary clone URLs.
+4. Add Compose coverage for scheduled scans/cancellation, then run formal security and load assessments.
 
 See [TASKS.md](TASKS.md) for the active prioritized backlog and [TEST_RESULTS.md](TEST_RESULTS.md) for observed verification.
 

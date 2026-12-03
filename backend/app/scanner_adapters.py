@@ -91,7 +91,9 @@ def generate_sbom(
     executable = shutil.which("trivy")
     if not executable:
         raise ScannerUnavailable("trivy is not installed")
-    command = [executable, "fs", "--format", "cyclonedx", "--output", "-", "--quiet", str(source)]
+    # Trivy writes to stdout by default; omitting --output avoids creating a
+    # report file inside the read-only application image.
+    command = [executable, "fs", "--format", "cyclonedx", "--quiet", str(source)]
     return_code, captured = _run_bounded(command, timeout_seconds, max_output_bytes)
     if return_code != 0:
         raise ScannerExecutionError(f"trivy SBOM generation exited with status {return_code}")

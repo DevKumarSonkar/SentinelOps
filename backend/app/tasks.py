@@ -7,6 +7,7 @@ from celery import Celery
 from sqlalchemy import select
 
 from .main import Finding, Notification, Repository, Scan, ScanSchedule, SessionLocal, settings
+from .notification_adapters import send_notification
 from .scanners import DemoScanner
 
 celery_app = Celery("sentinelops", broker=settings.redis_url)
@@ -102,44 +103,50 @@ def execute_scan(self, scan_id: int) -> dict:
             scan.progress = 100
             scan.error = None
             db.commit()
-            db.add(
-                Notification(
-                    user_id=repo.owner_id,
-                    title="Software bill of materials generated"
-                    if scan.mode == "sbom"
-                    else "Repository scan completed",
-                    body=f"{repo.name}: CycloneDX SBOM is ready."
-                    if scan.mode == "sbom"
-                    else f"{repo.name}: {len(seen)} findings recorded ({scan.mode} mode).",
-                )
+            notification = Notification(
+                user_id=repo.owner_id,
+                title="Software bill of materials generated"
+                if scan.mode == "sbom"
+                else "Repository scan completed",
+                body=f"{repo.name}: CycloneDX SBOM is ready."
+                if scan.mode == "sbom"
+                else f"{repo.name}: {len(seen)} findings recorded ({scan.mode} mode).",
             )
+            db.add(notification)
             db.commit()
+            send_notification(
+                settings.notification_webhook_url, notification.title, notification.body
+            )
             return {"status": scan.status, "finding_count": len(seen)}
         except (ScannerExecutionError, ScannerUnavailable, ValueError, OSError) as exc:
             scan.status = "failed"
             scan.error = str(exc)[:500]
             db.commit()
-            db.add(
-                Notification(
-                    user_id=repo.owner_id,
-                    title="Repository scan failed",
-                    body=f"{repo.name}: {scan.error}",
-                )
+            notification = Notification(
+                user_id=repo.owner_id,
+                title="Repository scan failed",
+                body=f"{repo.name}: {scan.error}",
             )
+            db.add(notification)
             db.commit()
+            send_notification(
+                settings.notification_webhook_url, notification.title, notification.body
+            )
             return {"status": scan.status, "error": scan.error}
         except Exception:
             scan.status = "failed"
             scan.error = "Unexpected scan execution error"
             db.commit()
-            db.add(
-                Notification(
-                    user_id=repo.owner_id,
-                    title="Repository scan failed",
-                    body=f"{repo.name}: {scan.error}",
-                )
+            notification = Notification(
+                user_id=repo.owner_id,
+                title="Repository scan failed",
+                body=f"{repo.name}: {scan.error}",
             )
+            db.add(notification)
             db.commit()
+            send_notification(
+                settings.notification_webhook_url, notification.title, notification.body
+            )
             raise
 
 

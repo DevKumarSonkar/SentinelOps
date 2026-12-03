@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     ai_base_url: str = "https://api.openai.com/v1"
     ai_api_key: str | None = None
     ai_model: str = "gpt-4o-mini"
+    notification_webhook_url: str | None = None
 
 
 settings = Settings()

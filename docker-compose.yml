@@ -60,6 +60,7 @@ services:
       SCAN_QUEUE_ENABLED: "true"
       AUTHORIZED_REPO_ROOTS: /authorized-repos
       SCANNER_LIST: ${SCANNER_LIST:-gitleaks,trivy,semgrep}
+      NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL:-}
     volumes:
       - ./authorized-repos:/authorized-repos:ro
     depends_on:

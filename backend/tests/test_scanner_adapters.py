@@ -121,7 +121,7 @@ def test_generate_sbom_validates_cyclonedx_and_uses_fixed_trivy_command(monkeypa
     monkeypatch.setattr("app.scanner_adapters._run_bounded", fake_run)
     report = generate_sbom(source)
     assert report["bomFormat"] == "CycloneDX"
-    assert calls[0][1:7] == ["fs", "--format", "cyclonedx", "--output", "-", "--quiet"]
+    assert calls[0][1:5] == ["fs", "--format", "cyclonedx", "--quiet"]
     assert calls[0][-1] == str(source)
 
 
